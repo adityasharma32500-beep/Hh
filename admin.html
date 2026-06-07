@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Horizon — Admin Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet"/>
+
+<!-- Firebase Compat (NO type=module - avoids scoping bugs) -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyBdfkZSHHkO1pWQAbCe31_mAZcfd0aFa7w",
+    authDomain: "aditya-code-c67a3.firebaseapp.com",
+    databaseURL: "https://aditya-code-c67a3-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "aditya-code-c67a3",
+    storageBucket: "aditya-code-c67a3.firebasestorage.app",
+    messagingSenderId: "801333468026",
+    appId: "1:801333468026:web:20a164b521d7224a7794c3"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.database();
+
+  // Auth state listener
+  auth.onAuthStateChanged(function(user) {
+    if (user) {
+      document.getElementById('adminUserEmail').textContent = user.email;
+      document.getElementById('loginPage').style.display = 'none';
+      document.getElementById('adminShell').classList.add('visible');
+      adminLoadUsers();
+      adminLoadDBCount();
+      loadLiveUserCount();
+      addAdminLog('Admin signed in: ' + user.email);
+      toast('Welcome to Admin Panel');
+    } else {
+      document.getElementById('adminShell').classList.remove('visible');
+      document.getElementById('loginPage').style.display = 'flex';
+    }
+  });
+</script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --primary:#FF5E3A;--bg:#0a0814;--surface:rgba(255,255,255,0.04);
+  --border:rgba(255,255,255,0.08);--text:rgba(255,255,255,0.9);
+  --text-muted:rgba(255,255,255,0.45);--green:#27C93F;--blue:#38BDF8;--purple:#a855f7;
+}
+html,body{height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;}
+::-webkit-scrollbar{width:5px;} ::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:99px;}
+.mi{font-family:'Material Symbols Outlined';font-weight:normal;font-style:normal;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;-webkit-font-smoothing:antialiased;font-size:20px;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);}}
+@keyframes scaleIn{from{opacity:0;transform:scale(0.92);}to{opacity:1;transform:scale(1);}}
+@keyframes spinSlow{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.06);}}
+@keyframes shimmerBg{0%{background-position:0% 50%;}100%{background-position:300% 50%;}}
+@keyframes marquee{0%{transform:translateX(0);}100%{transform:translateX(-50%);}}
+
+/* LOGIN */
+#loginPage{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;}
+.login-card{width:100%;max-width:420px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,94,58,0.2);border-radius:24px;padding:40px 36px;position:relative;overflow:hidden;animation:scaleIn 0.4s ease;}
+.login-card::before{content:'';position:absolute;top:-80px;right:-80px;width:280px;height:280px;background:radial-gradient(circle,rgba(255,94,58,0.08),transparent 70%);border-radius:50%;pointer-events:none;}
+.login-logo{width:52px;height:52px;background:linear-gradient(135deg,#FF5E3A,#ff8c6b);border-radius:14px;display:flex;align-items:center;justify-content:center;margin-bottom:20px;box-shadow:0 8px 24px rgba(255,94,58,0.35);animation:pulse 2.5s ease-in-out infinite;}
+.login-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:white;margin-bottom:4px;}
+.login-sub{font-size:13px;color:var(--text-muted);margin-bottom:28px;}
+.field-label{font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px;display:block;}
+.field-wrap{position:relative;margin-bottom:14px;}
+.field-input{width:100%;padding:12px 14px;padding-left:42px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:11px;font-family:'DM Sans',sans-serif;font-size:13px;color:white;outline:none;transition:border 0.2s;}
+.field-input:focus{border-color:rgba(255,94,58,0.5);}
+.field-input::placeholder{color:rgba(255,255,255,0.25);}
+.field-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,0.3);font-size:17px;}
+.btn-primary{width:100%;padding:13px;background:linear-gradient(135deg,#FF5E3A,#ff7a5a);border:none;border-radius:11px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;color:white;cursor:pointer;transition:transform 0.2s,box-shadow 0.2s;box-shadow:0 6px 20px rgba(255,94,58,0.35);margin-top:4px;display:flex;align-items:center;justify-content:center;gap:8px;}
+.btn-primary:hover{transform:translateY(-2px);}
+#authError{font-size:12px;color:#f43f5e;margin-top:10px;text-align:center;display:none;padding:8px;background:rgba(244,63,94,0.08);border-radius:8px;}
+.spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:spinSlow 0.7s linear infinite;display:inline-block;flex-shrink:0;}
+.admin-hint{margin-top:16px;padding:12px;background:rgba(255,94,58,0.06);border:1px solid rgba(255,94,58,0.15);border-radius:10px;font-size:11px;color:rgba(255,255,255,0.4);text-align:center;line-height:1.5;}
+
+/* TOPBAR */
+#topBanner{position:fixed;top:0;left:0;right:0;z-index:10000;background:linear-gradient(90deg,#1a0a00,#3d1200,#FF5E3A,#ff8c6b,#FF5E3A,#3d1200,#1a0a00);background-size:300% 100%;animation:shimmerBg 4s linear infinite;height:36px;display:flex;align-items:center;overflow:hidden;}
+#topBanner .banner-inner{display:flex;align-items:center;white-space:nowrap;animation:marquee 22s linear infinite;}
+#topBanner .banner-inner span{font-size:11px;font-weight:700;color:white;padding:0 28px;letter-spacing:0.06em;}
+
+/* ADMIN SHELL */
+#adminShell{display:none;height:100vh;flex-direction:column;padding-top:36px;}
+#adminShell.visible{display:flex;}
+.admin-topbar{height:54px;background:rgba(15,10,30,0.95);border-bottom:1px solid rgba(255,94,58,0.2);display:flex;align-items:center;justify-content:space-between;padding:0 20px;flex-shrink:0;}
+.admin-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:800;color:white;display:flex;align-items:center;gap:8px;}
+.admin-title .mi{color:var(--primary);}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;box-shadow:0 0 0 2px rgba(39,201,63,0.3);animation:pulse 2s ease infinite;}
+.admin-body{display:flex;flex:1;overflow:hidden;}
+.admin-sidebar{width:220px;flex-shrink:0;background:rgba(8,5,18,0.95);border-right:1px solid rgba(255,94,58,0.15);padding:12px;overflow-y:auto;}
+.admin-nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;cursor:pointer;font-size:12.5px;font-weight:500;color:rgba(255,255,255,0.5);transition:all 0.2s;margin:1px 0;border:1px solid transparent;}
+.admin-nav-item:hover{background:rgba(255,94,58,0.08);color:rgba(255,255,255,0.85);}
+.admin-nav-item.active{background:rgba(255,94,58,0.15);color:white;border-color:rgba(255,94,58,0.3);font-weight:700;}
+.admin-nav-item .mi{font-size:17px;color:var(--primary);}
+.admin-content{flex:1;overflow-y:auto;padding:20px;}
+.admin-section{display:none;}
+.admin-section.active{display:block;animation:fadeUp 0.3s ease;}
+.admin-card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:18px;margin-bottom:14px;}
+.admin-card-title{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:white;margin-bottom:14px;display:flex;align-items:center;gap:6px;}
+.admin-card-title .mi{color:var(--primary);font-size:16px;}
+.admin-stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+.admin-stat{background:rgba(255,94,58,0.08);border:1px solid rgba(255,94,58,0.2);border-radius:12px;padding:14px;}
+.admin-stat-val{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:white;}
+.admin-stat-label{font-size:11px;color:rgba(255,255,255,0.4);margin-top:2px;}
+.admin-field{margin-bottom:12px;}
+.admin-field label{display:block;font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:rgba(255,255,255,0.4);margin-bottom:5px;}
+.admin-input{width:100%;padding:10px 13px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;color:white;outline:none;transition:border 0.2s;}
+.admin-input:focus{border-color:rgba(255,94,58,0.5);}
+.admin-input::placeholder{color:rgba(255,255,255,0.2);}
+.admin-select{background:rgba(15,8,30,0.95);color:white;cursor:pointer;}
+.admin-select option{background:#0a0814;}
+.admin-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border:none;border-radius:9px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s;}
+.admin-btn-primary{background:var(--primary);color:white;}
+.admin-btn-primary:hover{background:#e04d2b;}
+.admin-btn-danger{background:rgba(244,63,94,0.15);color:#f43f5e;border:1px solid rgba(244,63,94,0.3);}
+.admin-btn-ghost{background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.1);}
+.admin-user-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.05);}
+.admin-user-row:last-child{border-bottom:none;}
+.admin-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#FF5E3A,#ff8c6b);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:12px;flex-shrink:0;}
+.admin-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;}
+.admin-badge-admin{background:rgba(168,85,247,0.2);color:#c084fc;}
+.admin-badge-user{background:rgba(56,189,248,0.15);color:#38BDF8;}
+#toast{position:fixed;bottom:24px;right:24px;background:rgba(20,12,40,0.95);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:13px 17px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 32px rgba(0,0,0,0.4);transform:translateY(80px);opacity:0;transition:all 0.4s cubic-bezier(0.34,1.56,0.64,1);z-index:99999;max-width:300px;}
+#toast.show{transform:translateY(0);opacity:1;}
+#toastMsg{font-size:13px;font-weight:600;color:white;}
+@media(max-width:768px){
+  .admin-body{flex-direction:column;}
+  .admin-sidebar{width:100%;height:auto;border-right:none;border-bottom:1px solid rgba(255,94,58,0.15);display:flex;overflow-x:auto;padding:8px;gap:4px;}
+  .admin-nav-item{flex-shrink:0;padding:7px 10px;font-size:11px;}
+  .admin-stat-row{grid-template-columns:repeat(2,1fr);}
+  .admin-content{padding:14px;}
+}
+</style>
+</head>
+<body>
+
+<div id="topBanner">
+  <div class="banner-inner">
+    <span>🛡️ Horizon Admin Panel — Full Control</span>
+    <span>🔥 Firebase Realtime DB Connected</span>
+    <span>👥 Manage users, config, notifications</span>
+    <span>🔐 Admin-only access — Email & Password</span>
+    <span>🛡️ Horizon Admin Panel — Full Control</span>
+    <span>🔥 Firebase Realtime DB Connected</span>
+    <span>👥 Manage users, config, notifications</span>
+    <span>🔐 Admin-only access — Email & Password</span>
+  </div>
+</div>
+
+<!-- LOGIN - SIRF EMAIL/PASSWORD, NO GOOGLE -->
+<div id="loginPage">
+  <div class="login-card">
+    <div class="login-logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="10" stroke="white" stroke-width="2"/>
+        <path d="M8 8V16M16 8V16M8 12H16" stroke="white" stroke-linecap="round" stroke-width="2"/>
+      </svg>
+    </div>
+    <div class="login-title">Admin Access</div>
+    <div class="login-sub">Sign in to Horizon Admin Panel</div>
+    <div class="field-wrap">
+      <span class="field-label">Admin Email</span>
+      <span class="mi field-icon" style="font-size:17px;">mail</span>
+      <input class="field-input" type="email" placeholder="admin@example.com" id="loginEmail" onkeydown="if(event.key==='Enter')doLogin()"/>
+    </div>
+    <div class="field-wrap">
+      <span class="field-label">Password</span>
+      <span class="mi field-icon" style="font-size:17px;">lock</span>
+      <input class="field-input" type="password" placeholder="••••••••" id="loginPass" onkeydown="if(event.key==='Enter')doLogin()"/>
+    </div>
+    <button class="btn-primary" id="loginBtn" onclick="doLogin()">
+      <span class="mi" style="font-size:16px;">admin_panel_settings</span> Sign In as Admin
+    </button>
+    <div id="authError"></div>
+    <div class="admin-hint">
+      🔐 Admin panel me sirf authorized email/password se hi login hoga.<br/>
+      Google login yahan available nahi hai.
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN SHELL -->
+<div id="adminShell">
+  <div class="admin-topbar">
+    <div class="admin-title">
+      <span class="mi">admin_panel_settings</span>
+      Horizon Admin Panel
+      <span style="font-size:10px;background:rgba(255,94,58,0.2);color:var(--primary);padding:2px 8px;border-radius:999px;font-weight:600;margin-left:4px;">v2.0</span>
+      <span style="margin-left:8px;"><span class="live-dot"></span> <span style="font-size:11px;color:rgba(255,255,255,0.4);">Live</span></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span style="font-size:11px;color:rgba(255,255,255,0.35);" id="adminUserEmail"></span>
+      <button onclick="doLogout()" style="background:rgba(244,63,94,0.15);border:1px solid rgba(244,63,94,0.3);border-radius:8px;padding:7px 14px;color:#f43f5e;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;">
+        <span class="mi" style="font-size:16px;">logout</span> Sign Out
+      </button>
+    </div>
+  </div>
+  <div class="admin-body">
+    <div class="admin-sidebar">
+      <div class="admin-nav-item active" onclick="adminNav('overview',this)"><span class="mi">dashboard</span> Overview</div>
+      <div class="admin-nav-item" onclick="adminNav('users',this)"><span class="mi">group</span> Users</div>
+      <div class="admin-nav-item" onclick="adminNav('database',this)"><span class="mi">storage</span> Database</div>
+      <div class="admin-nav-item" onclick="adminNav('config',this)"><span class="mi">tune</span> App Config</div>
+      <div class="admin-nav-item" onclick="adminNav('notifications',this)"><span class="mi">notifications</span> Notifications</div>
+      <div class="admin-nav-item" onclick="adminNav('logs',this)"><span class="mi">receipt_long</span> Logs</div>
+    </div>
+    <div class="admin-content">
+
+      <!-- OVERVIEW -->
+      <div class="admin-section active" id="admin-overview">
+        <div class="admin-stat-row">
+          <div class="admin-stat"><div class="admin-stat-val" id="adminStatUsers">—</div><div class="admin-stat-label">Registered Users</div></div>
+          <div class="admin-stat"><div class="admin-stat-val">12</div><div class="admin-stat-label">Active Projects</div></div>
+          <div class="admin-stat"><div class="admin-stat-val" id="adminStatDB">—</div><div class="admin-stat-label">DB Size</div></div>
+        </div>
+        <div class="admin-card">
+          <div class="admin-card-title"><span class="mi">bolt</span> Quick Actions</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button class="admin-btn admin-btn-primary" onclick="adminSeedData()"><span class="mi" style="font-size:14px;">add_circle</span> Seed Test Data</button>
+            <button class="admin-btn admin-btn-ghost" onclick="adminLoadUsers()"><span class="mi" style="font-size:14px;">refresh</span> Refresh Users</button>
+            <button class="admin-btn admin-btn-danger" onclick="adminClearLogs()"><span class="mi" style="font-size:14px;">delete_sweep</span> Clear Logs</button>
+          </div>
+        </div>
+        <div class="admin-card">
+          <div class="admin-card-title"><span class="mi">local_fire_department</span> Firebase Status</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:rgba(255,255,255,0.04);border-radius:8px;"><span style="font-size:12px;">Authentication</span><span style="color:var(--green);font-size:12px;font-weight:700;">● Connected</span></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:rgba(255,255,255,0.04);border-radius:8px;"><span style="font-size:12px;">Realtime Database</span><span style="color:var(--green);font-size:12px;font-weight:700;">● Connected</span></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:rgba(255,255,255,0.04);border-radius:8px;"><span style="font-size:12px;">Login Method</span><span style="color:rgba(255,94,58,0.9);font-size:11px;font-weight:700;">Email + Password Only</span></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:rgba(255,255,255,0.04);border-radius:8px;"><span style="font-size:12px;">Project ID</span><span style="color:rgba(255,255,255,0.35);font-size:11px;font-family:monospace;">aditya-code-c67a3</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- USERS -->
+      <div class="admin-section" id="admin-users">
+        <div class="admin-card">
+          <div class="admin-card-title"><span class="mi">group</span> User Management</div>
+          <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <input class="admin-input" placeholder="Search users…" id="adminUserSearch" oninput="filterAdminUsers(this.value)" style="flex:1;"/>
+            <button class="admin-btn admin-btn-primary" onclick="adminLoadUsers()"><span class="mi" style="font-size:14px;">refresh</span></button>
+          </div>
+          <div id="adminUsersList">
+            <div style="color:rgba(255,255,255,0.3);font-size:12px;text-align:center;padding:20px;">Loading users from Firebase…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DATABASE -->
+      <div class="admin-section" id="admin-database">
+        <div class="admin-card">
+          <div class="admin-card-title"><span class="mi">storage</span> Database Explorer</div>
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <input class="admin-input" placeholder="DB Path (e.g. /horizon/users)" id="dbPath" style="flex:1;" value="/horizon"/>
+            <button class="admin-btn admin-btn-primary" onclick="adminReadDB()"><span class="mi" style="font-size:14px;">search</span> Read</button>
+            <button class="admin-btn admin-btn-danger" onclick="adminDeleteDB()"><span class="mi" style="font-size:14px;">delete</span></button>
+          </div>
+          <div id="dbResult" style="background:rgba(0,0,0,0.4);border-radius:10px;padding:14px;font-family:monospace;font-size:11px;color:rgba(255,255,255,0.5);min-height:100px;white-space:pre-wrap;overflow-x:auto;">// Read from path to see data here</div>
+        </div>
+        <div class="admin-card">
+          <div class="admin-card-title"><span class="mi">edit</span> Write to DB</div>
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <input class="admin-input" placeholder="Path (e.g. /horizon/config/name)" id="dbWritePath" style="flex:1;"/>
+            <input class="admin-input" placeholder="Value" id="dbWriteVal" style="flex:1;"/>
+            <button class="admin-btn admin-btn-primary" onclick="adminWriteDB()"><span class="mi" style="font-size:14px;">save</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONFIG -->
+      <div class="admin-section" id="admin-config">
+        <div class="admin-card">
+          <div class="admin-card-title"><span class="mi">tune</span> App Configuration</div>
+          <div class="admin-field"><label>App Name</label><input class="admin-input" id="cfgAppName" value="Horizon Platform"/></div>
+          <div class="admin-field"><label>Tagline</label><input class="admin-input" id="cfgTagline" value="Build faster with AI"/></div>
+          <div class="admin-field"><label>Max Users</label><input class="admin-input" id="cfgMaxUsers" type="number" value="10000"/></div>
+          <div class="admin-field"><label>Maintenance Mode</label>
+            <select class="admin-input admin-select" id="cfgMaintenance">
+              <option value="0">Off</option>
+              <option value="1">On</option>
+            </select>
+          </div>
+          <div class="admin-field"><label>Banner Text</label><input class="admin-input" id="cfgBanner" value="🚀 Horizon v2.0 is live!"/></div>
+          <div style="display:flex;gap:8px;margin-top:4px;">
+            <button class="admin-btn admin-btn-primary" onclick="adminSaveConfig()"><span class="mi" style="font-size:14px;">save</span> Save Config</button>
+            <button class="admin-btn admin-btn-ghost" onclick="adminLoadConfig()"><span class="mi" style="font-size:14px;">download</span> Load from DB</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- NOTIFICATIONS -->
+      <div class="admin-section" id="admin-notifications">
+        <div class="admin-card">
+          <div class="admin-card-title"><span class="mi">campaign</span> Broadcast Notification</div>
+          <div class="admin-field"><label>Title</label><input class="admin-input" id="notifTitle" placeholder="Notification title…"/></div>
+          <div class="admin-field"><label>Message</label><input class="admin-input" id="notifMsg" placeholder="Message…"/></div>
+          <div class="admin-field"><label>Type</label>
+            <select class="admin-input admin-select" id="notifType">
+              <option value="info">Info</option>
+              <option value="success">Success</option>
+              <option value="warning">Warning</option>
+              <option value="error">Error</option>
+            </select>
+          </div>
+          <button class="admin-btn admin-btn-primary" onclick="adminSendNotif()"><span class="mi" style="font-size:14px;">send</span> Broadcast</button>
+        </div>
+        <div class="admin-card" id="sentNotifList">
+          <div class="admin-card-title"><span class="mi">history</span> Sent Notifications</div>
+          <div style="color:rgba(255,255,255,0.25);font-size:12px;">No notifications sent yet.</div>
+        </div>
+      </div>
+
+      <!-- LOGS -->
+      <div class="admin-section" id="admin-logs">
+        <div class="admin-card">
+          <div class="admin-card-title"><span class="mi">receipt_long</span> Activity Logs</div>
+          <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+            <button class="admin-btn admin-btn-danger" onclick="adminClearLogs()"><span class="mi" style="font-size:14px;">delete_sweep</span> Clear</button>
+          </div>
+          <div id="adminLogsList" style="max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
+            <div style="color:rgba(255,255,255,0.25);font-size:12px;padding:10px 0;">No activity yet.</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="toast"><span class="mi" style="color:var(--green);font-size:18px;" id="toastIcon">check_circle</span><span id="toastMsg"></span></div>
+
+<script>
+let adminLogs = [];
+let toastTimer;
+
+function showAuthError(msg) {
+  var el = document.getElementById('authError');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+function doLogin() {
+  var email = document.getElementById('loginEmail').value.trim();
+  var pass = document.getElementById('loginPass').value;
+  if(!email || !pass) { showAuthError('Please fill all fields'); return; }
+  document.getElementById('authError').style.display='none';
+  var btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Signing in…';
+  auth.signInWithEmailAndPassword(email, pass).catch(function(e) {
+    btn.disabled = false;
+    btn.innerHTML = '<span class="mi" style="font-size:16px;">admin_panel_settings</span> Sign In as Admin';
+    var msgs = {
+      'auth/user-not-found':'No account found.',
+      'auth/wrong-password':'Incorrect password.',
+      'auth/invalid-email':'Invalid email format.',
+      'auth/too-many-requests':'Too many attempts. Try later.',
+      'auth/invalid-credential':'Invalid email or password.'
+    };
+    showAuthError(msgs[e.code] || e.message);
+  });
+}
+
+function doLogout() {
+  auth.signOut();
+}
+
+function adminNav(section, el) {
+  document.querySelectorAll('.admin-nav-item').forEach(function(n){ n.classList.remove('active'); });
+  el.classList.add('active');
+  document.querySelectorAll('.admin-section').forEach(function(s){ s.classList.remove('active'); });
+  document.getElementById('admin-'+section).classList.add('active');
+  if (section === 'users') adminLoadUsers();
+}
+
+function toast(msg, isError) {
+  var el = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('toastIcon').textContent = isError ? 'error' : 'check_circle';
+  document.getElementById('toastIcon').style.color = isError ? '#f43f5e' : '#27C93F';
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3200);
+}
+
+function addAdminLog(msg) {
+  adminLogs.unshift({ time: new Date().toLocaleTimeString(), msg: msg });
+  if(adminLogs.length > 100) adminLogs.pop();
+  var el = document.getElementById('adminLogsList');
+  if(el) {
+    el.innerHTML = adminLogs.map(function(l){
+      return '<div style="display:flex;gap:10px;padding:7px 10px;background:rgba(255,255,255,0.03);border-radius:7px;"><span style="color:rgba(255,255,255,0.2);font-size:10px;flex-shrink:0;font-family:monospace;">'+l.time+'</span><span style="color:rgba(255,255,255,0.6);font-size:12px;">'+l.msg+'</span></div>';
+    }).join('');
+  }
+}
+
+function loadLiveUserCount() {
+  db.ref('horizon/users').on('value', function(snap) {
+    var count = snap.exists() ? Object.keys(snap.val()).length : 0;
+    var el = document.getElementById('adminStatUsers');
+    if(el) el.textContent = count;
+  });
+}
+
+function adminLoadUsers() {
+  db.ref('horizon/users').get().then(function(snap) {
+    var el = document.getElementById('adminUsersList');
+    if(!snap.exists()) {
+      el.innerHTML = '<div style="color:rgba(255,255,255,0.25);font-size:12px;text-align:center;padding:20px;">No users in DB yet.</div>';
+      return;
+    }
+    var users = snap.val();
+    window._adminUsers = users;
+    renderAdminUsers(users);
+    addAdminLog('Loaded ' + Object.keys(users).length + ' users');
+  }).catch(function(e){
+    document.getElementById('adminUsersList').innerHTML = '<div style="color:#f43f5e;font-size:12px;">Error: '+e.message+'</div>';
+  });
+}
+
+function renderAdminUsers(users) {
+  var el = document.getElementById('adminUsersList');
+  var currentUid = auth.currentUser ? auth.currentUser.uid : '';
+  el.innerHTML = Object.entries(users).map(function(entry){
+    var uid = entry[0]; var u = entry[1];
+    return '<div class="admin-user-row"><div class="admin-avatar">'+(u.name||'U').charAt(0).toUpperCase()+'</div><div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:700;color:white;">'+(u.name||'Unknown')+'</div><div style="font-size:10px;color:rgba(255,255,255,0.3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+(u.email||'')+'</div><div style="font-size:10px;color:rgba(255,255,255,0.2);">Plan: '+(u.plan||'free')+' · Joined: '+(u.joinedAt ? new Date(u.joinedAt).toLocaleDateString() : 'N/A')+'</div></div><span class="admin-badge '+(uid===currentUid?'admin-badge-admin':'admin-badge-user')+'">'+(uid===currentUid?'You':'User')+'</span><button onclick="adminDeleteUser(\''+uid+'\')" style="background:none;border:none;cursor:pointer;margin-left:4px;"><span class="mi" style="color:rgba(244,100,100,0.5);font-size:16px;">delete</span></button></div>';
+  }).join('');
+}
+
+function filterAdminUsers(q) {
+  if(!window._adminUsers) return;
+  var filtered = {};
+  Object.entries(window._adminUsers).forEach(function(entry){
+    var uid = entry[0]; var u = entry[1];
+    if((u.name||'').toLowerCase().includes(q.toLowerCase()) || (u.email||'').toLowerCase().includes(q.toLowerCase()))
+      filtered[uid] = u;
+  });
+  renderAdminUsers(filtered);
+}
+
+function adminDeleteUser(uid) {
+  if(!confirm('Delete this user from DB?')) return;
+  db.ref('horizon/users/'+uid).remove().then(function(){
+    toast('User removed from DB');
+    addAdminLog('Deleted user: '+uid);
+    adminLoadUsers();
+  }).catch(function(e){ toast('Error: '+e.message, true); });
+}
+
+function adminLoadDBCount() {
+  db.ref('horizon').get().then(function(snap){
+    var count = snap.exists() ? JSON.stringify(snap.val()).length : 0;
+    var el = document.getElementById('adminStatDB');
+    if(el) el.textContent = count > 0 ? Math.ceil(count/100)+'k chars' : '0';
+  });
+}
+
+function adminReadDB() {
+  var path = document.getElementById('dbPath').value.trim() || '/horizon';
+  document.getElementById('dbResult').textContent = '// Loading…';
+  db.ref(path).get().then(function(snap){
+    if(snap.exists()) {
+      document.getElementById('dbResult').textContent = JSON.stringify(snap.val(), null, 2);
+      addAdminLog('Read path: '+path);
+    } else {
+      document.getElementById('dbResult').textContent = '// No data at path: '+path;
+    }
+  }).catch(function(e){ document.getElementById('dbResult').textContent = '// Error: '+e.message; });
+}
+
+function adminWriteDB() {
+  var path = document.getElementById('dbWritePath').value.trim();
+  var val = document.getElementById('dbWriteVal').value.trim();
+  if(!path || !val) { toast('Enter path and value', true); return; }
+  db.ref(path).set(val).then(function(){
+    toast('Written to DB: '+path);
+    addAdminLog('Write: '+path+' = '+val);
+  }).catch(function(e){ toast('Error: '+e.message, true); });
+}
+
+function adminDeleteDB() {
+  var path = document.getElementById('dbPath').value.trim();
+  if(!path || path === '/') { toast('Cannot delete root!', true); return; }
+  if(!confirm('Delete path: '+path+'?')) return;
+  db.ref(path).remove().then(function(){
+    toast('Deleted: '+path);
+    document.getElementById('dbResult').textContent = '// Deleted: '+path;
+    addAdminLog('Deleted path: '+path);
+  }).catch(function(e){ toast('Error: '+e.message, true); });
+}
+
+function adminSaveConfig() {
+  var config = {
+    appName: document.getElementById('cfgAppName').value,
+    tagline: document.getElementById('cfgTagline').value,
+    maxUsers: parseInt(document.getElementById('cfgMaxUsers').value),
+    maintenance: document.getElementById('cfgMaintenance').value === '1',
+    bannerText: document.getElementById('cfgBanner').value,
+    updatedAt: new Date().toISOString()
+  };
+  db.ref('horizon/config').set(config).then(function(){
+    toast('Config saved to Firebase!');
+    addAdminLog('Config saved');
+  }).catch(function(e){ toast('Error: '+e.message, true); });
+}
+
+function adminLoadConfig() {
+  db.ref('horizon/config').get().then(function(snap){
+    if(snap.exists()) {
+      var c = snap.val();
+      if(c.appName) document.getElementById('cfgAppName').value = c.appName;
+      if(c.tagline) document.getElementById('cfgTagline').value = c.tagline;
+      if(c.maxUsers) document.getElementById('cfgMaxUsers').value = c.maxUsers;
+      document.getElementById('cfgMaintenance').value = c.maintenance ? '1' : '0';
+      if(c.bannerText) document.getElementById('cfgBanner').value = c.bannerText;
+      toast('Config loaded from DB');
+      addAdminLog('Config loaded from DB');
+    } else {
+      toast('No config in DB yet', true);
+    }
+  }).catch(function(e){ toast('Error: '+e.message, true); });
+}
+
+function adminSendNotif() {
+  var title = document.getElementById('notifTitle').value.trim();
+  var msg = document.getElementById('notifMsg').value.trim();
+  var type = document.getElementById('notifType').value;
+  if(!title || !msg) { toast('Enter title and message', true); return; }
+  var notif = { title: title, msg: msg, type: type, sentAt: new Date().toISOString() };
+  db.ref('horizon/notifications').push(notif).then(function(){
+    toast('Notification broadcasted!');
+    addAdminLog('Broadcast: '+title);
+    updateNotifList(notif);
+    document.getElementById('notifTitle').value = '';
+    document.getElementById('notifMsg').value = '';
+  }).catch(function(e){ toast('Error: '+e.message, true); });
+}
+
+function updateNotifList(n) {
+  var el = document.getElementById('sentNotifList');
+  var colors = {info:'rgba(56,189,248,0.8)',warning:'rgba(251,191,36,0.8)',success:'rgba(39,201,63,0.8)',error:'rgba(244,63,94,0.8)'};
+  var row = '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.05);"><span style="width:8px;height:8px;border-radius:50%;background:'+(colors[n.type]||colors.info)+';flex-shrink:0;margin-top:4px;"></span><div style="flex:1;"><div style="font-size:12px;font-weight:700;color:white;">'+n.title+'</div><div style="font-size:11px;color:rgba(255,255,255,0.35);margin-top:2px;">'+n.msg+'</div></div><span style="font-size:10px;color:rgba(255,255,255,0.25);flex-shrink:0;">'+new Date().toLocaleTimeString()+'</span></div>';
+  el.innerHTML = '<div class="admin-card-title"><span class="mi">history</span> Sent Notifications</div>' + row + el.innerHTML.replace(/<div class="admin-card-title">[\s\S]*?<\/div>/,'');
+}
+
+function adminSeedData() {
+  db.ref('horizon/config').set({ appName:'Horizon Platform', tagline:'Build faster with AI', maintenance:false, seededAt:new Date().toISOString() });
+  db.ref('horizon/stats').set({ totalProjects:12, apiCallsToday:48200, uptime:98.4 });
+  toast('Test data seeded!');
+  addAdminLog('Seeded test data');
+}
+
+function adminClearLogs() {
+  adminLogs = [];
+  document.getElementById('adminLogsList').innerHTML = '<div style="color:rgba(255,255,255,0.25);font-size:12px;padding:10px 0;">Logs cleared.</div>';
+  toast('Logs cleared');
+}
+</script>
+</body>
+</html>
